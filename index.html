@@ -67,6 +67,13 @@ h2{font-size:26px;margin:0 0 10px}
 .note{font-size:15px;opacity:.85}
 #bRed:disabled{opacity:.45;box-shadow:none}
 .cell{cursor:pointer}.cell.pick{outline:3px solid var(--ink)}
+.tr{margin:12px 0 4px;font-weight:700}
+.bars{display:flex;align-items:flex-end;gap:4px;height:120px;border-bottom:2px solid var(--soft);padding-top:18px}
+.bars div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%}
+.bars i{display:block;width:100%;max-width:34px;border-radius:6px 6px 0 0;min-height:2px}
+.bars span{font-size:12px;font-weight:700;line-height:1.1;margin-bottom:2px;white-space:nowrap}
+.days{display:flex;gap:4px}.days span{flex:1;text-align:center;font-size:11px;opacity:.75;white-space:nowrap;overflow:hidden}
+@media(max-width:520px){.bars span{font-size:10px}.days span:nth-child(even){visibility:hidden}}
 .detail{font-size:18px;font-weight:700;min-height:28px;margin:10px 0}
 .rounds{width:100%;border-collapse:collapse;font-size:15px;margin-top:6px}.rounds td,.rounds th{padding:6px 4px;border-bottom:1px solid var(--soft);text-align:left}.rounds td.n{text-align:right;white-space:nowrap}
 </style>
@@ -120,6 +127,8 @@ h2{font-size:26px;margin:0 0 10px}
   <div class="detail" id="detail">Tap a square to see details.</div>
   <div class="legend"><span><i style="background:#e9e3f5"></i>Not tried</span><span><i style="background:#ff9a9a"></i>Shaky</span><span><i style="background:#ffd166"></i>Getting there</span><span><i style="background:#7ddc9f"></i>Knows it</span></div>
   <p id="pStats" class="note"></p>
+  <h2 style="margin-top:18px">Trends (last 14 days)</h2>
+  <div id="trends"></div>
   <h2 style="margin-top:18px">Last 10 rounds</h2>
   <div class="scroll"><table class="rounds" id="rounds"></table></div>
   <div style="display:flex;gap:10px;flex-wrap:wrap">
@@ -280,6 +289,10 @@ function drawParent(){
  const R=S.recent||[];
  $('rounds').innerHTML=R.length?'<tr><th>When</th><th>Mode</th><th>Score</th><th>Avg</th></tr>'+R.map(x=>'<tr><td>'+esc(x[0])+'</td><td>'+esc(x[1])+'</td><td class="n">'+esc(x[2]===''?'':x[2]+'/'+x[3])+'</td><td class="n">'+esc(x[7]?x[7]+'s':'')+'</td></tr>').join(''):'<tr><td>'+(SHEET_URL&&navigator.onLine?'No rounds yet.':'Offline – rounds show when online.')+'</td></tr>';
  $('detail').textContent='Tap a square to see details.';
+ const D=(S.daily||[]).slice(-14);
+ const chart=(label,key,fmt,color)=>{const mx=Math.max(...D.map(x=>+x[key]||0),1);
+  return '<div class="tr">'+label+'</div><div class="bars">'+D.map(x=>{const v=+x[key]||0;return '<div><span>'+(x[key]===''||x[key]==null?'':esc(fmt(v)))+'</span><i style="height:'+(v/mx*100)+'%;background:'+color+'"></i></div>';}).join('')+'</div><div class="days">'+D.map(x=>'<span>'+esc(x.d.split('/').slice(0,2).join('/'))+'</span>').join('')+'</div>';};
+ $('trends').innerHTML=D.length?chart('Average seconds per answer (lower is better)','avg',v=>v.toFixed(1),'#7b4bd6')+chart('First-try accuracy','acc',v=>Math.round(v)+'%','#2bb673')+chart('Stars earned','stars',v=>v,'#ffb800')+chart('Rounds played','rounds',v=>v,'#ff5a5f'):'<p class="note">'+(SHEET_URL&&navigator.onLine?'Trends appear after she plays a few rounds.':'Offline – trends show when online.')+'</p>';
  show('parent');
 }
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -317,7 +330,7 @@ function flush(){
 function pull(force){
  if(!SHEET_URL||!navigator.onLine){loaded=true;return Promise.resolve();}
  return fetch(SHEET_URL+'?key='+SHEET_KEY).then(r=>r.json()).then(d=>{
-  if(d&&Array.isArray(d.recent)){S.recent=d.recent;store();}
+  if(d&&Array.isArray(d.recent)){S.recent=d.recent;if(Array.isArray(d.daily))S.daily=d.daily;store();}
   const st=d&&d.state;
   if(st&&st.updated&&st.updated>(S.updated||0)&&!G){
    Object.assign(S,{sel:st.sel||S.sel,facts:st.facts||{},stars:st.stars||0,best:st.best||0,name:st.name||S.name,updated:st.updated,dirty:false});
