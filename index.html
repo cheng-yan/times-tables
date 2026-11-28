@@ -65,10 +65,6 @@ h2{font-size:26px;margin:0 0 10px}
 .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:15px;margin-top:10px}
 .legend i{display:inline-block;width:16px;height:16px;border-radius:4px;vertical-align:-3px;margin-right:4px}
 .note{font-size:15px;opacity:.85}
-.redeem{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center}
-.redeem h2{margin:0}.redeem .note{margin:0 0 6px}
-#bRedeem:disabled{opacity:.45;box-shadow:none}
-@media(max-width:520px){.redeem{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -84,17 +80,6 @@ h2{font-size:26px;margin:0 0 10px}
   <button class="big" id="bPractice">Practice<span>Take your time, learn them</span></button>
   <button class="big" id="bMissing" style="background:#2bb673">Mystery number<span>3 × ? = 15</span></button>
   <button class="big alt" id="bChallenge">60-second challenge<span id="best">Beat your best!</span></button>
- </div>
-
- <div class="card redeem">
-  <div><h2>🎮 Toca time</h2><p class="note" id="rdNote">50 stars = 15 minutes</p>
-   <div class="timer"><i id="rdBar" style="background:var(--ok)"></i></div></div>
-  <button class="big" id="bRedeem" style="background:var(--ok)">Redeem 50 ⭐</button>
-  <div id="rdConfirm" hidden style="grid-column:1/-1;text-align:center">
-   <p style="font-size:22px;font-weight:700;margin:6px 0">Spend 50 stars on 15 minutes of Toca?</p>
-   <button class="big" id="bRdYes" style="background:var(--ok);min-height:64px">Yes!</button>
-   <button class="big alt" id="bRdNo" style="min-height:64px">Not yet</button>
-  </div>
  </div>
  <div style="text-align:center;margin-top:10px"><button class="link" id="bParent">Grown-ups: see progress</button></div>
 </section>
@@ -119,16 +104,6 @@ h2{font-size:26px;margin:0 0 10px}
   <div class="score" id="rScore">0</div>
   <p id="rText"></p>
   <button class="big" id="bHome">Back</button>
- </div>
-</section>
-
-<section class="view" id="voucher">
- <div class="card res">
-  <h2>🎉 Toca time ticket!</h2>
-  <div class="score">15 min</div>
-  <p id="vText" style="font-size:20px"></p>
-  <p class="note">Show this to Mum or Dad.</p>
-  <button class="big" id="bVDone">Back</button>
  </div>
 </section>
 
@@ -277,7 +252,7 @@ function finish(){
  $('rTitle').textContent=title;$('rScore').textContent=G.score;$('rText').textContent=text;
  G=null;show('result');
 }
-function home(){drawRedeem();drawTables();$('best').textContent=S.best?'Your best: '+S.best:'Beat your best!';show('home');}
+function home(){drawTables();$('best').textContent=S.best?'Your best: '+S.best:'Beat your best!';show('home');}
 
 function drawParent(){
  const col=f=>f.n===0?'#e9e3f5':mastered(f)?'#7ddc9f':f.s>=2?'#ffd166':'#ff9a9a';
@@ -295,24 +270,6 @@ function drawParent(){
  show('parent');
 }
 
-const COST=50;
-function drawRedeem(){
- const n=S.stars;$('bRedeem').disabled=n<COST;
- $('rdNote').textContent=n>=COST?'50 stars = 15 minutes. You can redeem '+Math.floor(n/COST)+'!':'50 stars = 15 minutes. '+(COST-n)+' more to go!';
- $('rdBar').style.width=Math.min(100,n/COST*100)+'%';$('rdConfirm').hidden=true;$('bRedeem').hidden=false;
-}
-$('bRedeem').onclick=()=>{if(S.stars<COST)return;$('rdConfirm').hidden=false;$('bRedeem').hidden=true;};
-$('bRdNo').onclick=drawRedeem;
-$('bRdYes').onclick=()=>{
- if(S.stars<COST)return drawRedeem();
- S.stars-=COST;S.redeemed=(S.redeemed||0)+1;
- const d=new Date();
- S.queue=(S.queue||[]).concat([[d.toLocaleString('en-AU'),'Redeemed: 15 min Toca (-50 ⭐)','','','','',S.stars,'','']]);
- save();setStars();setTimeout(flush,0);
- $('vText').textContent='Redeemed '+d.toLocaleTimeString('en-AU',{hour:'numeric',minute:'2-digit'})+'. Stars left: '+S.stars;
- show('voucher');
-};
-$('bVDone').onclick=home;
 $('bPractice').onclick=()=>start('practice');
 $('bMissing').onclick=()=>start('missing');
 $('bChallenge').onclick=()=>start('challenge');
@@ -327,7 +284,7 @@ $('bReset').onclick=()=>{
 };
 setStars();home();
 let sending=false,loaded=false;
-const stateOf=()=>({redeemed:S.redeemed||0,sel:S.sel,facts:S.facts,stars:S.stars,best:S.best,name:S.name,updated:S.updated||0});
+const stateOf=()=>({sel:S.sel,facts:S.facts,stars:S.stars,best:S.best,name:S.name,updated:S.updated||0});
 function flush(){
  if(!SHEET_URL||sending||!loaded||!navigator.onLine)return;
  if(!(S.queue&&S.queue.length)&&!S.dirty)return;
@@ -341,7 +298,7 @@ function pull(){
  fetch(SHEET_URL+'?key='+SHEET_KEY).then(r=>r.json()).then(d=>{
   const st=d&&d.state;
   if(st&&st.updated&&st.updated>(S.updated||0)&&!G){
-   Object.assign(S,{sel:st.sel||S.sel,facts:st.facts||{},stars:st.stars||0,redeemed:st.redeemed||0,best:st.best||0,name:st.name||S.name,updated:st.updated,dirty:false});
+   Object.assign(S,{sel:st.sel||S.sel,facts:st.facts||{},stars:st.stars||0,best:st.best||0,name:st.name||S.name,updated:st.updated,dirty:false});
    store();setStars();if($('home').classList.contains('on'))home();
   }
  }).catch(()=>{}).finally(()=>{loaded=true;flush();});
