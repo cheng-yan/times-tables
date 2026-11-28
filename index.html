@@ -58,6 +58,21 @@ h2{font-size:26px;margin:0 0 10px}
 .wgrid button{font:inherit;font-size:30px;font-weight:800;height:72px;border-radius:18px;border:0;background:var(--soft);color:var(--ink);box-shadow:0 5px 0 rgba(0,0,0,.18);cursor:pointer}
 .wgrid button.done{background:var(--ok);color:#fff;box-shadow:none}
 .wgrid button.bad{animation:shake .3s}
+.shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:14px;margin:12px 0}
+.badge{font:inherit;border:0;background:none;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;padding:4px}
+.medal{width:76px;height:76px;border-radius:50%;display:grid;place-items:center;font-size:24px;font-weight:800;color:#fff;
+ background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.55),transparent 45%),var(--mc,#e0a400);
+ box-shadow:inset 0 -6px 0 rgba(0,0,0,.18),0 4px 0 rgba(0,0,0,.15);border:4px solid rgba(255,255,255,.7)}
+.badge b{font-size:13px;line-height:1.15;text-align:center}
+.badge.locked .medal{background:var(--soft);color:var(--ink);opacity:.45;box-shadow:none;border-style:dashed;border-color:var(--key)}
+.badge.locked b{opacity:.55}
+.badge.sel .medal{outline:3px solid var(--ink);outline-offset:3px}
+.toast{position:fixed;left:50%;top:calc(16px + env(safe-area-inset-top));transform:translateX(-50%);z-index:50;background:var(--card);color:var(--ink);
+ border-radius:24px;padding:12px 20px 12px 12px;display:flex;align-items:center;gap:12px;box-shadow:0 10px 30px rgba(0,0,0,.25);font-weight:800;font-size:20px;animation:drop .4s}
+.toast .medal{width:56px;height:56px;font-size:18px}
+.toast small{display:block;font-size:14px;font-weight:600;opacity:.8}
+@keyframes drop{from{transform:translate(-50%,-30px);opacity:0}}
+@media(prefers-reduced-motion:reduce){.toast{animation:none}}
 .hint{margin:8px auto 0;display:grid;gap:6px;justify-content:center;padding:12px;background:var(--soft);border-radius:18px;width:max-content;max-width:100%}
 .hint .row{display:flex;gap:6px;align-items:center}
 .hint i{width:clamp(12px,2.6vw,20px);height:clamp(12px,2.6vw,20px);border-radius:50%;background:var(--key);display:block}
@@ -107,6 +122,7 @@ h2{font-size:26px;margin:0 0 10px}
   <button class="big" id="bPractice">Practice<span>Take your time, learn them</span></button>
   <button class="big" id="bMissing" style="background:#2bb673">Mystery number<span>3 × ? = 15</span></button>
   <button class="big" id="bRed" style="background:#e5484d">Fix the red ones<span id="redNote">3 stars each ⭐⭐⭐</span></button>
+  <button class="big" id="bBadges" style="background:#e0a400">🏅 My badges<span id="badgeNote"></span></button>
   <button class="big alt" id="bChallenge">60-second challenge<span id="best">Beat your best!</span></button>
  </div>
  <div style="text-align:center;margin-top:10px"><button class="link" id="bParent">Grown-ups: see progress</button></div>
@@ -134,6 +150,16 @@ h2{font-size:26px;margin:0 0 10px}
   <div class="wseq" id="wSeq"></div>
   <div class="wgrid" id="wGrid"></div>
   <button class="link" id="bWSkip">Skip warm-up</button>
+ </div>
+</section>
+
+<section class="view" id="badges">
+ <div class="card">
+  <h2>🏅 My badges</h2>
+  <p class="note" id="bCount"></p>
+  <div class="shelf" id="shelf"></div>
+  <p class="detail" id="bDetail">Tap a badge to see how to earn it.</p>
+  <button class="big" id="bBadgeBack">Back</button>
  </div>
 </section>
 
@@ -165,13 +191,14 @@ h2{font-size:26px;margin:0 0 10px}
  </div>
 </section>
 </div>
+<div class="toast" id="toast" hidden></div>
 
 <script>
 {
 const KEY='ella-tt-v1';
 const SHEET_URL='https://script.google.com/macros/s/AKfycbzKqSQiY57bfPxXaAud4LpYU_JiRklCL6twuwQk_zfAcl2ot-GxqEVQ5bBJYs3pKPYh/exec';
 const SHEET_KEY='d42907f8985dbe68';
-const DEF={sel:[2,5,10],facts:{},stars:0,best:0,name:'Ella',lang:'en',auto:false,warmed:[]};
+const DEF={sel:[2,5,10],facts:{},stars:0,best:0,name:'Ella',lang:'en',auto:false,warmed:[],badges:{},days:{},cnt:{}};
 let S=Object.assign({queue:[]},JSON.parse(JSON.stringify(DEF)));
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s)S=Object.assign(S,s)}catch(e){}
 const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
@@ -239,11 +266,72 @@ $('wGrid').addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b||!W8||b.classList.contains('done'))return;
  if(+b.dataset.n===W8.i*W8.t){
   b.classList.add('done');$('wSeq').textContent+=(W8.i>1?', ':'')+b.dataset.n;W8.i++;
-  if(W8.i>12){S.warmed=[...(S.warmed||[]),W8.t];S.stars+=3;save();setStars();
+  if(W8.i>12){S.warmed=[...(S.warmed||[]),W8.t];S.stars+=3;bump('warm');save();setStars();checkBadges();
    $('wText').textContent='Brilliant counting! +3⭐';const f=W8.then;W8=null;setTimeout(f,1100);}
  }else{b.classList.remove('bad');void b.offsetWidth;b.classList.add('bad');}
 });
 $('bWSkip').onclick=()=>{if(!W8)return;S.warmed=[...(S.warmed||[]),W8.t];save();const f=W8.then;W8=null;f();};
+// ---------- badges ----------
+const GOAL=20;
+const dayKey=(d=new Date())=>d.toLocaleDateString('en-CA');
+function streakDays(){
+ let n=0,d=new Date();
+ if(!((S.days||{})[dayKey(d)]>=GOAL))d.setDate(d.getDate()-1);
+ while((S.days||{})[dayKey(d)]>=GOAL){n++;d.setDate(d.getDate()-1);}
+ return n;
+}
+const cnt=k=>(S.cnt||{})[k]||0;
+const bump=k=>{S.cnt=S.cnt||{};S.cnt[k]=(S.cnt[k]||0)+1;};
+const greens=()=>{let n=0;for(let a=1;a<=12;a++)for(let b=1;b<=12;b++)if(mastered(fact(a,b)))n++;return n;};
+const BADGES=[
+ ...Array.from({length:12},(_,i)=>({id:'t'+(i+1),name:(i+1)+'s Champion',icon:(i+1)+'×',c:['#7b4bd6','#e5484d','#2bb673','#0091ff','#ff7a00','#d6409f'][i%6],how:'Make every '+(i+1)+'s fact green',test:()=>tableGreen(i+1)})),
+ {id:'all',name:'Times Tables Master',icon:'👑',c:'#e0a400',how:'Make all 144 facts green',test:()=>greens()===144},
+ {id:'first',name:'First Round',icon:'1',c:'#2bb673',how:'Finish your first round',test:()=>cnt('rounds')>=1},
+ {id:'s50',name:'Star Collector',icon:'50',c:'#e0a400',how:'Earn 50 stars',test:()=>S.stars>=50},
+ {id:'s100',name:'Star Hunter',icon:'100',c:'#e0a400',how:'Earn 100 stars',test:()=>S.stars>=100},
+ {id:'s250',name:'Superstar',icon:'250',c:'#e0a400',how:'Earn 250 stars',test:()=>S.stars>=250},
+ {id:'s500',name:'Star Galaxy',icon:'500',c:'#e0a400',how:'Earn 500 stars',test:()=>S.stars>=500},
+ {id:'s1000',name:'Star Legend',icon:'1K',c:'#e0a400',how:'Earn 1000 stars',test:()=>S.stars>=1000},
+ {id:'k3',name:'3-Day Streak',icon:'🔥3',c:'#ff5a5f',how:'Hit your daily goal 3 days in a row',test:()=>streakDays()>=3},
+ {id:'k7',name:'7-Day Streak',icon:'🔥7',c:'#ff5a5f',how:'Hit your daily goal 7 days in a row',test:()=>streakDays()>=7},
+ {id:'k30',name:'30-Day Streak',icon:'🔥30',c:'#ff5a5f',how:'Hit your daily goal 30 days in a row',test:()=>streakDays()>=30},
+ {id:'perfect',name:'Perfect Round',icon:'💯',c:'#d6409f',how:'Get 10 or more right in a round with no mistakes',test:()=>cnt('perfect')>=1},
+ {id:'speed15',name:'Speedy',icon:'⚡',c:'#0091ff',how:'Score 15 in the 60-second challenge',test:()=>S.best>=15},
+ {id:'speed25',name:'Lightning',icon:'⚡25',c:'#0091ff',how:'Score 25 in the 60-second challenge',test:()=>S.best>=25},
+ {id:'fix10',name:'Red Fixer',icon:'🔧',c:'#e5484d',how:'Fix 10 red facts',test:()=>cnt('fixed')>=10},
+ {id:'div',name:'Divider',icon:'÷',c:'#7b4bd6',how:'Get 10 division questions right',test:()=>cnt('divs')>=10},
+ {id:'warm3',name:'Counting Star',icon:'123',c:'#2bb673',how:'Finish 3 counting warm-ups',test:()=>cnt('warm')>=3}
+];
+const medal=b=>'<span class="medal" style="--mc:'+b.c+'">'+b.icon+'</span>';
+let toastQ=[],toastOn=false;
+function toast(b){toastQ.push(b);if(!toastOn)nextToast();}
+function nextToast(){
+ const b=toastQ.shift();if(!b){toastOn=false;$('toast').hidden=true;return;}
+ toastOn=true;$('toast').innerHTML=medal(b)+'<span>New badge!<small>'+esc(b.name)+'</small></span>';
+ $('toast').hidden=true;void $('toast').offsetWidth;$('toast').hidden=false;
+ if(window.celebrate)celebrate('badge');
+ setTimeout(nextToast,2600);
+}
+function checkBadges(){
+ S.badges=S.badges||{};let got=false;
+ for(const b of BADGES)if(!S.badges[b.id]&&b.test()){S.badges[b.id]=dayKey();toast(b);got=true;}
+ if(got)save();
+}
+function drawBadges(){
+ const n=Object.keys(S.badges||{}).length;
+ $('bCount').textContent='You have '+n+' of '+BADGES.length+' badges.';
+ $('shelf').innerHTML=BADGES.map(b=>'<button class="badge'+((S.badges||{})[b.id]?'':' locked')+'" data-id="'+b.id+'">'+medal(b)+'<b>'+esc(b.name)+'</b></button>').join('');
+ $('bDetail').textContent='Tap a badge to see how to earn it.';
+ show('badges');
+}
+$('shelf').addEventListener('click',e=>{
+ const el=e.target.closest('.badge');if(!el)return;const b=BADGES.find(x=>x.id===el.dataset.id);
+ document.querySelectorAll('.badge.sel').forEach(x=>x.classList.remove('sel'));el.classList.add('sel');
+ const when=(S.badges||{})[b.id];
+ $('bDetail').textContent=b.name+': '+(when?'earned on '+when.split('-').reverse().join('/')+' 🎉':b.how+'.');
+});
+$('bBadges').onclick=drawBadges;
+$('bBadgeBack').onclick=()=>home();
 function start(mode,noWarm){
  if(mode==='practice'&&!noWarm){const wt=warmTable();if(wt)return warmup(wt,()=>start(mode));}
  if(mode==='red'){const l=redList();if(!l.length)return;G=null;}
@@ -267,9 +355,9 @@ function next(){
  else{G.target=G.q[0]*G.q[1];$('sum').textContent=G.q[0]+' × '+G.q[1];}$('ans').textContent='';$('fb').textContent='';$('fb').className='fb';G.misses=0;$('hint').hidden=true;if(S.auto)say();
 }
 function record(ok,dt){
- const k=fk(G.q[2],G.q[3]);const f=fact(G.q[2],G.q[3]);
+ const k=fk(G.q[2],G.q[3]);const f=fact(G.q[2],G.q[3]);const was=status(f);
  f.n++;f.s=ok?Math.min(5,f.s+(dt>5?0.5:1)):Math.max(0,f.s-2);
- if(ok)f.t=f.t===undefined?dt:Math.round((f.t*0.6+dt*0.4)*10)/10;S.facts[k]=f;save();
+ if(ok)f.t=f.t===undefined?dt:Math.round((f.t*0.6+dt*0.4)*10)/10;S.facts[k]=f;if(was==='red'&&status(f)!=='red')bump('fixed');save();
 }
 // dot picture: a rows of b dots, with running count per row
 function showHint(){
@@ -299,6 +387,7 @@ $('bSay').onclick=say;
 $('bLang').onclick=()=>{S.lang=S.lang==='zh'?'en':'zh';save();drawVoice();say();};
 $('bAuto').onclick=()=>{S.auto=!S.auto;save();drawVoice();if(S.auto)say();};
 drawVoice();
+const tick=()=>{S.days=S.days||{};const k=dayKey();S.days[k]=(S.days[k]||0)+1;save();};
 function anim(c){const q=$('qcard');q.classList.remove('good','bad');void q.offsetWidth;q.classList.add(c);}
 const cheers=['Great!','Yes!','Super!','Brilliant!','Nailed it!','Awesome!'];
 function submit(){
@@ -306,7 +395,7 @@ function submit(){
  const right=G.target;
  if(+G.input===right){
   if(!G.wrongOnce){G.earn=STARS[status(fact(G.q[2],G.q[3]))];const dt=Math.min(60,(Date.now()-G.t0)/1000);G.times.push([$('sum').textContent.replace(/ = $/,''),dt]);record(true,dt);G.score++;G.streak++;S.stars+=G.earn;setStars();}
-  G.asked++;
+  G.asked++;tick();if(G.div&&!G.wrongOnce)bump('divs');checkBadges();
   $('fb').textContent=cheers[Math.floor(Math.random()*cheers.length)]+(G.wrongOnce?'':' +'+G.earn+'⭐')+(G.streak>=5&&G.streak%5===0?' 🔥 '+G.streak+' in a row!':'');
   $('fb').className='fb ok';anim('good');$('streak').textContent='🔥 '+G.streak;
   G.lock=true;setTimeout(next,G.mode==='challenge'?450:800);
@@ -314,7 +403,7 @@ function submit(){
   if(!G.wrongOnce){record(false);G.wrong.push($('sum').textContent.replace(/ = $/,'')+' (said '+G.input+')');}
   G.wrongOnce=true;G.streak=0;$('streak').textContent='🔥 0';anim('bad');
   if(G.mode==='challenge'){
-   $('fb').textContent=$('sum').textContent+' = '+right;$('fb').className='fb no';G.asked++;
+   $('fb').textContent=$('sum').textContent+' = '+right;$('fb').className='fb no';G.asked++;tick();
    G.lock=true;setTimeout(next,1200);
   }else{
    $('fb').textContent='Nearly! Try again';$('fb').className='fb no';
@@ -343,6 +432,7 @@ function finish(){
  clearInterval(timerId);timerId=null;
  if(!G)return;
  const m=G.mode;let title,text;
+ if(G.asked){bump('rounds');if(G.score>=10&&G.score===G.asked)bump('perfect');}
  if(G.asked){const d=new Date();S.queue=(S.queue||[]).concat([[d.toLocaleString('en-AU'),{practice:'Practice',missing:'Mystery number',challenge:'60s challenge',red:'Red ones'}[m],G.score,G.asked,S.sel.join(','),G.wrong.join('; '),S.stars,G.times.length?Math.round(G.times.reduce((a,x)=>a+x[1],0)/G.times.length*10)/10:'',G.times.slice().sort((a,b)=>b[1]-a[1]).filter(x=>x[1]>5).slice(0,3).map(x=>x[0]+' – '+x[1].toFixed(1)+'s').join('; ')]]);save();setTimeout(flush,0);}
  if(m==='challenge'){
   const nb=G.score>S.best;if(nb){S.best=G.score;S.stars+=5;save();setStars();}
@@ -351,10 +441,11 @@ function finish(){
  }else{
   title='Well done!';text='You got '+G.score+' right first try out of '+G.asked+'.';
  }
+ checkBadges();
  $('rTitle').textContent=title;$('rScore').textContent=G.score;$('rText').textContent=text;
  G=null;show('result');
 }
-function home(){const rl=redList().length;$('bRed').disabled=!rl;$('redNote').textContent=rl?rl+' to fix · 3 stars each':'No red ones – great work!';drawTables();$('best').textContent=S.best?'Your best: '+S.best:'Beat your best!';show('home');}
+function home(){checkBadges();$('badgeNote').textContent=Object.keys(S.badges||{}).length+' of '+BADGES.length+' collected';const rl=redList().length;$('bRed').disabled=!rl;$('redNote').textContent=rl?rl+' to fix · 3 stars each':'No red ones – great work!';drawTables();$('best').textContent=S.best?'Your best: '+S.best:'Beat your best!';show('home');}
 
 function drawParent(){
  const col=f=>f.n===0?'#e9e3f5':mastered(f)?'#7ddc9f':f.s>=2?'#ffd166':'#ff9a9a';
@@ -397,7 +488,7 @@ $('bBack').onclick=home;
 let resetArm=false;
 $('bReset').onclick=()=>{
  if(!resetArm){resetArm=true;$('bReset').textContent='Tap again to confirm reset';setTimeout(()=>{resetArm=false;$('bReset').textContent='Reset all progress'},3000);return;}
- S.facts={};S.stars=0;S.best=0;save();setStars();resetArm=false;$('bReset').textContent='Reset all progress';drawParent();
+ S.facts={};S.stars=0;S.best=0;S.badges={};S.cnt={};S.days={};S.warmed=[];save();setStars();resetArm=false;$('bReset').textContent='Reset all progress';drawParent();
 };
 setStars();home();
 let sending=false,loaded=false;
