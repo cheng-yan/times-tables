@@ -129,7 +129,8 @@ const SHEET_URL='https://script.google.com/macros/s/AKfycbzKqSQiY57bfPxXaAud4LpY
 const SHEET_KEY='d42907f8985dbe68';
 let S={queue:[],sel:[2,5,10],facts:{},stars:0,best:0,name:'Ella'};
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s)S=Object.assign(S,s)}catch(e){}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const save=()=>{S.updated=Date.now();S.dirty=true;store();};
 const $=id=>document.getElementById(id);
 const show=v=>{document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id===v));};
 $('title').textContent=S.name+"'s Times Tables";
@@ -282,14 +283,28 @@ $('bReset').onclick=()=>{
  S.facts={};S.stars=0;S.best=0;save();setStars();resetArm=false;$('bReset').textContent='Reset all progress';drawParent();
 };
 setStars();home();
-let sending=false;
+let sending=false,loaded=false;
+const stateOf=()=>({sel:S.sel,facts:S.facts,stars:S.stars,best:S.best,name:S.name,updated:S.updated||0});
 function flush(){
- if(!SHEET_URL||sending||!(S.queue&&S.queue.length)||!navigator.onLine)return;
- sending=true;const rows=S.queue.slice();
- fetch(SHEET_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:JSON.stringify({key:SHEET_KEY,rows})})
-  .then(()=>{S.queue=S.queue.slice(rows.length);save();}).catch(()=>{}).finally(()=>{sending=false;});
+ if(!SHEET_URL||sending||!loaded||!navigator.onLine)return;
+ if(!(S.queue&&S.queue.length)&&!S.dirty)return;
+ sending=true;const rows=(S.queue||[]).slice();
+ fetch(SHEET_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:JSON.stringify({key:SHEET_KEY,rows,state:stateOf()})})
+  .then(()=>{S.queue=S.queue.slice(rows.length);S.dirty=false;store();}).catch(()=>{}).finally(()=>{sending=false;});
 }
-window.addEventListener('online',flush);setInterval(flush,30000);flush();
+// load progress from the sheet; newest copy wins
+function pull(){
+ if(!SHEET_URL||!navigator.onLine){loaded=true;return;}
+ fetch(SHEET_URL+'?key='+SHEET_KEY).then(r=>r.json()).then(d=>{
+  const st=d&&d.state;
+  if(st&&st.updated&&st.updated>(S.updated||0)&&!G){
+   Object.assign(S,{sel:st.sel||S.sel,facts:st.facts||{},stars:st.stars||0,best:st.best||0,name:st.name||S.name,updated:st.updated,dirty:false});
+   store();setStars();if($('home').classList.contains('on'))home();
+  }
+ }).catch(()=>{}).finally(()=>{loaded=true;flush();});
+}
+pull();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&!G)pull();});
+window.addEventListener('online',flush);setInterval(flush,20000);
 if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});}
 }
 </script>
