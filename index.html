@@ -73,6 +73,14 @@ h2{font-size:26px;margin:0 0 10px}
 .toast small{display:block;font-size:14px;font-weight:600;opacity:.8}
 @keyframes drop{from{transform:translate(-50%,-30px);opacity:0}}
 @media(prefers-reduced-motion:reduce){.toast{animation:none}}
+.gtop{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.gtop h2{margin:0}.gstreak{font-weight:800;font-size:20px}
+.gbar{height:18px;margin:10px 0 14px}
+.cal{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:4px;text-align:center}
+.cal div{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:700;opacity:.9}
+.cal span{width:100%;max-width:34px;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;background:var(--soft);font-size:clamp(12px,2.4vw,18px)}
+.cal .hit span{background:#ffe1cc}.cal .some span{background:var(--soft);outline:2px dashed var(--acc);outline-offset:-2px}
+.cal .today span{box-shadow:0 0 0 3px var(--key)}
 .hint{margin:8px auto 0;display:grid;gap:6px;justify-content:center;padding:12px;background:var(--soft);border-radius:18px;width:max-content;max-width:100%}
 .hint .row{display:flex;gap:6px;align-items:center}
 .hint i{width:clamp(12px,2.6vw,20px);height:clamp(12px,2.6vw,20px);border-radius:50%;background:var(--key);display:block}
@@ -114,6 +122,11 @@ h2{font-size:26px;margin:0 0 10px}
 <header><h1 id="title">Times Tables</h1><div class="stars" id="stars">⭐ 0</div></header>
 
 <section class="view on" id="home">
+ <div class="card goal">
+  <div class="gtop"><h2 id="gTitle">Today's goal</h2><span class="gstreak" id="gStreak"></span></div>
+  <div class="timer gbar"><i id="gBar" style="background:var(--ok)"></i></div>
+  <div class="cal" id="cal"></div>
+ </div>
  <div class="card">
   <h2>Which tables today?</h2>
   <div class="tables" id="tables"></div>
@@ -387,7 +400,18 @@ $('bSay').onclick=say;
 $('bLang').onclick=()=>{S.lang=S.lang==='zh'?'en':'zh';save();drawVoice();say();};
 $('bAuto').onclick=()=>{S.auto=!S.auto;save();drawVoice();if(S.auto)say();};
 drawVoice();
-const tick=()=>{S.days=S.days||{};const k=dayKey();S.days[k]=(S.days[k]||0)+1;save();};
+const tick=()=>{S.days=S.days||{};const k=dayKey();S.days[k]=(S.days[k]||0)+1;save();
+ if(S.days[k]===GOAL){G&&(G.goalHit=true);if(window.celebrate)celebrate('goal');}};
+function drawGoal(){
+ const today=(S.days||{})[dayKey()]||0,sk=streakDays();
+ $('gTitle').textContent=today>=GOAL?'Daily goal done! 🎉':'Today: '+today+' of '+GOAL+' questions';
+ $('gStreak').textContent=sk?'🔥 '+sk+' day'+(sk>1?'s':'')+' in a row':'Start a streak!';
+ $('gBar').style.width=Math.min(100,today/GOAL*100)+'%';
+ let h='';const d=new Date();d.setDate(d.getDate()-13);
+ for(let i=0;i<14;i++){const k=dayKey(d),n=(S.days||{})[k]||0;
+  h+='<div class="'+(n>=GOAL?'hit':n?'some':'')+(i===13?' today':'')+'"><span>'+(n>=GOAL?'🔥':'')+'</span>'+'SMTWTFS'[d.getDay()]+'</div>';d.setDate(d.getDate()+1);}
+ $('cal').innerHTML=h;
+}
 function anim(c){const q=$('qcard');q.classList.remove('good','bad');void q.offsetWidth;q.classList.add(c);}
 const cheers=['Great!','Yes!','Super!','Brilliant!','Nailed it!','Awesome!'];
 function submit(){
@@ -396,7 +420,7 @@ function submit(){
  if(+G.input===right){
   if(!G.wrongOnce){G.earn=STARS[status(fact(G.q[2],G.q[3]))];const dt=Math.min(60,(Date.now()-G.t0)/1000);G.times.push([$('sum').textContent.replace(/ = $/,''),dt]);record(true,dt);G.score++;G.streak++;S.stars+=G.earn;setStars();}
   G.asked++;tick();if(G.div&&!G.wrongOnce)bump('divs');checkBadges();
-  $('fb').textContent=cheers[Math.floor(Math.random()*cheers.length)]+(G.wrongOnce?'':' +'+G.earn+'⭐')+(G.streak>=5&&G.streak%5===0?' 🔥 '+G.streak+' in a row!':'');
+  $('fb').textContent=cheers[Math.floor(Math.random()*cheers.length)]+(G.wrongOnce?'':' +'+G.earn+'⭐')+(G.streak>=5&&G.streak%5===0?' 🔥 '+G.streak+' in a row!':'')+(G.goalHit?' 🎯 Daily goal done!':'');G.goalHit=false;
   $('fb').className='fb ok';anim('good');$('streak').textContent='🔥 '+G.streak;
   G.lock=true;setTimeout(next,G.mode==='challenge'?450:800);
  }else{
@@ -445,7 +469,7 @@ function finish(){
  $('rTitle').textContent=title;$('rScore').textContent=G.score;$('rText').textContent=text;
  G=null;show('result');
 }
-function home(){checkBadges();$('badgeNote').textContent=Object.keys(S.badges||{}).length+' of '+BADGES.length+' collected';const rl=redList().length;$('bRed').disabled=!rl;$('redNote').textContent=rl?rl+' to fix · 3 stars each':'No red ones – great work!';drawTables();$('best').textContent=S.best?'Your best: '+S.best:'Beat your best!';show('home');}
+function home(){checkBadges();drawGoal();$('badgeNote').textContent=Object.keys(S.badges||{}).length+' of '+BADGES.length+' collected';const rl=redList().length;$('bRed').disabled=!rl;$('redNote').textContent=rl?rl+' to fix · 3 stars each':'No red ones – great work!';drawTables();$('best').textContent=S.best?'Your best: '+S.best:'Beat your best!';show('home');}
 
 function drawParent(){
  const col=f=>f.n===0?'#e9e3f5':mastered(f)?'#7ddc9f':f.s>=2?'#ffd166':'#ff9a9a';
