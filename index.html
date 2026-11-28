@@ -173,12 +173,13 @@ const status=f=>!f.n?'new':mastered(f)?'green':f.s>=2?'yellow':'red';
 const W={red:8,yellow:4,new:3,green:1};
 const STARS={red:3,yellow:2,new:2,green:1};
 const redList=()=>{const l=[];for(let a=1;a<=12;a++)for(let b=1;b<=12;b++)if(status(fact(a,b))==='red')l.push([a,b]);return l;};
+const tableGreen=t=>{for(let b=1;b<=12;b++)if(!mastered(fact(t,b)))return false;return true;};
 const setStars=()=>{$('stars').textContent='⭐ '+S.stars};
 
 function drawTables(){
  $('tables').innerHTML=Array.from({length:12},(_,i)=>i+1).map(t=>{
   let m=0;for(let b=1;b<=12;b++)m+=mastered(fact(t,b))?1:0;
-  return `<button class="tbtn${S.sel.includes(t)?' sel':''}" data-t="${t}">${t}<small>${m}/12</small></button>`}).join('');
+  return `<button class="tbtn${S.sel.includes(t)?' sel':''}" data-t="${t}">${t}<small>${m===12?'✓ ÷ on':m+'/12'}</small></button>`}).join('');
 }
 $('tables').addEventListener('click',e=>{
  const b=e.target.closest('.tbtn');if(!b)return;const t=+b.dataset.t;
@@ -218,9 +219,12 @@ function start(mode){
  }
 }
 function next(){
- G.q=pick();G.t0=Date.now();G.input='';G.wrongOnce=false;G.lock=false;
+ G.q=pick();G.div=false;G.t0=Date.now();G.input='';G.wrongOnce=false;G.lock=false;
  if(G.mode==='missing'){const h=Math.random()<.5?0:1;G.target=G.q[h];const p=G.q[0]*G.q[1];
   $('sum').textContent=(h===0?'? × '+G.q[1]:G.q[0]+' × ?')+' = '+p;}
+ else if((G.mode==='practice'||G.mode==='challenge')&&tableGreen(G.q[2])&&Math.random()<.4){
+  // fact family: division for a mastered table
+  G.div=true;G.target=G.q[3];$('sum').textContent=(G.q[2]*G.q[3])+' ÷ '+G.q[2];G.q=[G.q[2],G.q[3],G.q[2],G.q[3]];}
  else{G.target=G.q[0]*G.q[1];$('sum').textContent=G.q[0]+' × '+G.q[1];}$('ans').textContent='';$('fb').textContent='';$('fb').className='fb';G.misses=0;$('hint').hidden=true;if(S.auto)say();
 }
 function record(ok,dt){
@@ -232,7 +236,7 @@ function record(ok,dt){
 function showHint(){
  const a=G.q[0],b=G.q[1];let h='';
  for(let i=1;i<=a;i++)h+='<div class="row">'+'<i></i>'.repeat(b)+'<em>'+i*b+'</em></div>';
- h+='<p>'+a+' rows of '+b+' = '+a*b+'</p>';
+ h+='<p>'+(G.div?a*b+' shared into '+a+' rows = '+b+' in each row':a+' rows of '+b+' = '+a*b)+'</p>';
  $('hint').innerHTML=h;$('hint').hidden=false;
 }
 // read-aloud
@@ -271,7 +275,7 @@ function submit(){
   if(!G.wrongOnce){record(false);G.wrong.push($('sum').textContent.replace(/ = $/,'')+' (said '+G.input+')');}
   G.wrongOnce=true;G.streak=0;$('streak').textContent='🔥 0';anim('bad');
   if(G.mode==='challenge'){
-   $('fb').textContent=G.q[0]+' × '+G.q[1]+' = '+right;$('fb').className='fb no';G.asked++;
+   $('fb').textContent=$('sum').textContent+' = '+right;$('fb').className='fb no';G.asked++;
    G.lock=true;setTimeout(next,1200);
   }else{
    $('fb').textContent='Nearly! Try again';$('fb').className='fb no';
