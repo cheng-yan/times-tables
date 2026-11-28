@@ -49,6 +49,10 @@ h2{font-size:26px;margin:0 0 10px}
 .sum{font-size:clamp(44px,11vw,96px);font-weight:800;line-height:1.1;margin:10px 0 0}
 .ans{font-size:clamp(48px,11vw,90px);font-weight:800;min-height:1.2em;border-bottom:6px dashed var(--key);display:inline-block;min-width:2.2em;line-height:1.2}
 .fb{font-size:24px;font-weight:800;min-height:36px;margin-top:6px}
+.voice{display:flex;gap:6px}
+.chip{font:inherit;font-size:16px;font-weight:700;min-width:44px;height:40px;border-radius:999px;border:2px solid var(--key);background:var(--soft);color:var(--ink);padding:0 10px;cursor:pointer}
+.chip.on{background:var(--key);color:#fff}
+.bar{align-items:center;gap:8px}
 .hint{margin:8px auto 0;display:grid;gap:6px;justify-content:center;padding:12px;background:var(--soft);border-radius:18px;width:max-content;max-width:100%}
 .hint .row{display:flex;gap:6px;align-items:center}
 .hint i{width:clamp(12px,2.6vw,20px);height:clamp(12px,2.6vw,20px);border-radius:50%;background:var(--key);display:block}
@@ -106,7 +110,7 @@ h2{font-size:26px;margin:0 0 10px}
 <section class="view" id="game">
  <div class="play">
   <div class="q" id="qcard">
-   <div class="bar"><span id="left">Practice</span><span id="streak">🔥 0</span></div>
+   <div class="bar"><span id="left">Practice</span><span class="voice"><button class="chip" id="bSay" aria-label="Read the question">🔊</button><button class="chip" id="bLang">EN</button><button class="chip" id="bAuto">Auto</button></span><span id="streak">🔥 0</span></div>
    <div class="timer" id="timer" hidden><i id="tbar"></i></div>
    <div class="sum" id="sum">3 × 4</div>
    <div class="ans" id="ans"></div>
@@ -152,7 +156,7 @@ h2{font-size:26px;margin:0 0 10px}
 const KEY='ella-tt-v1';
 const SHEET_URL='https://script.google.com/macros/s/AKfycbzKqSQiY57bfPxXaAud4LpYU_JiRklCL6twuwQk_zfAcl2ot-GxqEVQ5bBJYs3pKPYh/exec';
 const SHEET_KEY='d42907f8985dbe68';
-const DEF={sel:[2,5,10],facts:{},stars:0,best:0,name:'Ella'};
+const DEF={sel:[2,5,10],facts:{},stars:0,best:0,name:'Ella',lang:'en',auto:false};
 let S=Object.assign({queue:[]},JSON.parse(JSON.stringify(DEF)));
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s)S=Object.assign(S,s)}catch(e){}
 const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
@@ -217,7 +221,7 @@ function next(){
  G.q=pick();G.t0=Date.now();G.input='';G.wrongOnce=false;G.lock=false;
  if(G.mode==='missing'){const h=Math.random()<.5?0:1;G.target=G.q[h];const p=G.q[0]*G.q[1];
   $('sum').textContent=(h===0?'? × '+G.q[1]:G.q[0]+' × ?')+' = '+p;}
- else{G.target=G.q[0]*G.q[1];$('sum').textContent=G.q[0]+' × '+G.q[1];}$('ans').textContent='';$('fb').textContent='';$('fb').className='fb';G.misses=0;$('hint').hidden=true;
+ else{G.target=G.q[0]*G.q[1];$('sum').textContent=G.q[0]+' × '+G.q[1];}$('ans').textContent='';$('fb').textContent='';$('fb').className='fb';G.misses=0;$('hint').hidden=true;if(S.auto)say();
 }
 function record(ok,dt){
  const k=fk(G.q[2],G.q[3]);const f=fact(G.q[2],G.q[3]);
@@ -231,6 +235,27 @@ function showHint(){
  h+='<p>'+a+' rows of '+b+' = '+a*b+'</p>';
  $('hint').innerHTML=h;$('hint').hidden=false;
 }
+// read-aloud
+function sayText(){
+ const t=$('sum').textContent.replace(/\s+/g,''),zh=S.lang==='zh';
+ let m;
+ if(m=t.match(/^(\d+)×(\d+)$/))return zh?m[1]+'乘'+m[2]+'等于几？':m[1]+' times '+m[2];
+ if(m=t.match(/^\?×(\d+)=(\d+)$/))return zh?'几乘'+m[1]+'等于'+m[2]+'？':'what times '+m[1]+' equals '+m[2]+'?';
+ if(m=t.match(/^(\d+)×\?=(\d+)$/))return zh?m[1]+'乘几等于'+m[2]+'？':m[1]+' times what equals '+m[2]+'?';
+ if(m=t.match(/^(\d+)÷(\d+)$/))return zh?m[1]+'除以'+m[2]+'等于几？':m[1]+' divided by '+m[2];
+ return t;
+}
+function say(){
+ try{const ss=window.speechSynthesis;if(!ss)return;ss.cancel();
+  const u=new SpeechSynthesisUtterance(sayText());u.lang=S.lang==='zh'?'zh-CN':'en-AU';u.rate=.9;
+  const v=ss.getVoices().find(v=>v.lang&&v.lang.toLowerCase().startsWith(S.lang==='zh'?'zh':'en'));if(v)u.voice=v;
+  ss.speak(u);}catch(e){}
+}
+const drawVoice=()=>{$('bLang').textContent=S.lang==='zh'?'中文':'EN';$('bAuto').classList.toggle('on',!!S.auto);};
+$('bSay').onclick=say;
+$('bLang').onclick=()=>{S.lang=S.lang==='zh'?'en':'zh';save();drawVoice();say();};
+$('bAuto').onclick=()=>{S.auto=!S.auto;save();drawVoice();if(S.auto)say();};
+drawVoice();
 function anim(c){const q=$('qcard');q.classList.remove('good','bad');void q.offsetWidth;q.classList.add(c);}
 const cheers=['Great!','Yes!','Super!','Brilliant!','Nailed it!','Awesome!'];
 function submit(){
