@@ -110,7 +110,7 @@ h2{font-size:26px;margin:0 0 10px}
 <section class="view" id="parent">
  <div class="card">
   <h2>Progress</h2>
-  <p class="note">Each square is one fact (row × column). Colour shows how well Ella knows it, based on her recent answers. Shaky facts come up more often in practice.</p>
+  <p class="note">Each square is one fact (row × column). Colour shows how well Ella knows it, based on her recent answers. Green means right and quick (under 5 seconds). Shaky facts come up more often in practice.</p>
   <div class="grid" id="grid"></div>
   <div class="legend"><span><i style="background:#e9e3f5"></i>Not tried</span><span><i style="background:#ff9a9a"></i>Shaky</span><span><i style="background:#ffd166"></i>Getting there</span><span><i style="background:#7ddc9f"></i>Knows it</span></div>
   <p id="pStats" class="note"></p>
@@ -137,11 +137,12 @@ $('title').textContent=S.name+"'s Times Tables";
 // facts: key "a x b" -> {s:score 0..5, n:tries}
 const fk=(a,b)=>a+'x'+b;
 const fact=(a,b)=>S.facts[fk(a,b)]||{s:0,n:0};
+const mastered=f=>f.s>=4&&(f.t===undefined||f.t<=5);
 const setStars=()=>{$('stars').textContent='⭐ '+S.stars};
 
 function drawTables(){
  $('tables').innerHTML=Array.from({length:12},(_,i)=>i+1).map(t=>{
-  let m=0;for(let b=1;b<=12;b++)m+=fact(t,b).s>=4?1:0;
+  let m=0;for(let b=1;b<=12;b++)m+=mastered(fact(t,b))?1:0;
   return `<button class="tbtn${S.sel.includes(t)?' sel':''}" data-t="${t}">${t}<small>${m}/12</small></button>`}).join('');
 }
 $('tables').addEventListener('click',e=>{
@@ -173,7 +174,7 @@ $('pad').innerHTML=[1,2,3,4,5,6,7,8,9,'⌫',0,'✓'].map(k=>
 
 function start(mode){
  if(!S.sel.length){S.sel=[2];drawTables();}
- G={wrong:[],mode,score:0,asked:0,streak:0,input:'',q:null,lock:false,wrongOnce:false};
+ G={times:[],wrong:[],mode,score:0,asked:0,streak:0,input:'',q:null,lock:false,wrongOnce:false};
  $('timer').hidden=mode!=='challenge';
  $('left').textContent=mode==='challenge'?'60s':mode==='missing'?'Mystery number':'Practice';
  show('game');next();
@@ -183,14 +184,15 @@ function start(mode){
  }
 }
 function next(){
- G.q=pick();G.input='';G.wrongOnce=false;G.lock=false;
+ G.q=pick();G.t0=Date.now();G.input='';G.wrongOnce=false;G.lock=false;
  if(G.mode==='missing'){const h=Math.random()<.5?0:1;G.target=G.q[h];const p=G.q[0]*G.q[1];
   $('sum').textContent=(h===0?'? × '+G.q[1]:G.q[0]+' × ?')+' = '+p;}
  else{G.target=G.q[0]*G.q[1];$('sum').textContent=G.q[0]+' × '+G.q[1];}$('ans').textContent='';$('fb').textContent='';$('fb').className='fb';
 }
-function record(ok){
+function record(ok,dt){
  const k=fk(G.q[2],G.q[3]);const f=fact(G.q[2],G.q[3]);
- f.n++;f.s=ok?Math.min(5,f.s+1):Math.max(0,f.s-2);S.facts[k]=f;save();
+ f.n++;f.s=ok?Math.min(5,f.s+(dt>5?0.5:1)):Math.max(0,f.s-2);
+ if(ok)f.t=f.t===undefined?dt:Math.round((f.t*0.6+dt*0.4)*10)/10;S.facts[k]=f;save();
 }
 function anim(c){const q=$('qcard');q.classList.remove('good','bad');void q.offsetWidth;q.classList.add(c);}
 const cheers=['Great!','Yes!','Super!','Brilliant!','Nailed it!','Awesome!'];
@@ -198,7 +200,7 @@ function submit(){
  if(G.lock||G.input==='')return;
  const right=G.target;
  if(+G.input===right){
-  if(!G.wrongOnce){record(true);G.score++;G.streak++;S.stars++;setStars();}
+  if(!G.wrongOnce){const dt=Math.min(60,(Date.now()-G.t0)/1000);G.times.push([$('sum').textContent.replace(/ = $/,''),dt]);record(true,dt);G.score++;G.streak++;S.stars++;setStars();}
   G.asked++;
   $('fb').textContent=cheers[Math.floor(Math.random()*cheers.length)]+(G.streak>=5&&G.streak%5===0?' 🔥 '+G.streak+' in a row!':'');
   $('fb').className='fb ok';anim('good');$('streak').textContent='🔥 '+G.streak;
@@ -238,7 +240,7 @@ function finish(){
  clearInterval(timerId);timerId=null;
  if(!G)return;
  const m=G.mode;let title,text;
- if(G.asked){const d=new Date();S.queue=(S.queue||[]).concat([[d.toLocaleString('en-AU'),{practice:'Practice',missing:'Mystery number',challenge:'60s challenge'}[m],G.score,G.asked,S.sel.join(','),G.wrong.join('; '),S.stars]]);save();setTimeout(flush,0);}
+ if(G.asked){const d=new Date();S.queue=(S.queue||[]).concat([[d.toLocaleString('en-AU'),{practice:'Practice',missing:'Mystery number',challenge:'60s challenge'}[m],G.score,G.asked,S.sel.join(','),G.wrong.join('; '),S.stars,G.times.length?Math.round(G.times.reduce((a,x)=>a+x[1],0)/G.times.length*10)/10:'',G.times.slice().sort((a,b)=>b[1]-a[1]).filter(x=>x[1]>5).slice(0,3).map(x=>x[0]+' – '+x[1].toFixed(1)+'s').join('; ')]]);save();setTimeout(flush,0);}
  if(m==='challenge'){
   const nb=G.score>S.best;if(nb){S.best=G.score;S.stars+=5;save();setStars();}
   title=nb?'New best score! 🏆':'Time\'s up!';
@@ -252,17 +254,18 @@ function finish(){
 function home(){drawTables();$('best').textContent=S.best?'Your best: '+S.best:'Beat your best!';show('home');}
 
 function drawParent(){
- const col=f=>f.n===0?'#e9e3f5':f.s>=4?'#7ddc9f':f.s>=2?'#ffd166':'#ff9a9a';
+ const col=f=>f.n===0?'#e9e3f5':mastered(f)?'#7ddc9f':f.s>=2?'#ffd166':'#ff9a9a';
  let h='<b></b>'+Array.from({length:12},(_,i)=>`<b>${i+1}</b>`).join('');
  let known=0,tried=0;
  for(let a=1;a<=12;a++){
   h+=`<b>${a}</b>`;
-  for(let b=1;b<=12;b++){const f=fact(a,b);if(f.n)tried++;if(f.s>=4)known++;
-   h+=`<div class="cell" style="background:${col(f)}" title="${a}×${b}">${a*b}</div>`;}
+  for(let b=1;b<=12;b++){const f=fact(a,b);if(f.n)tried++;if(mastered(f))known++;
+   h+=`<div class="cell" style="background:${col(f)}" title="${a}×${b}${f.t!==undefined?' · '+f.t+'s':''}">${a*b}</div>`;}
  }
  $('grid').innerHTML=h;
+ const slow=Object.entries(S.facts).filter(([k,f])=>f.t>5).sort((a,b)=>b[1].t-a[1].t).slice(0,6).map(([k,f])=>k.replace('x',' × ')+' ('+f.t+'s)');
  const weak=Object.entries(S.facts).filter(([k,f])=>f.n&&f.s<2).map(([k])=>k.replace('x',' × ')).slice(0,10);
- $('pStats').textContent=`Knows ${known} of 144 facts, tried ${tried}. Stars: ${S.stars}. Best challenge: ${S.best}.`+(weak.length?' Needs practice: '+weak.join(', ')+'.':'');
+ $('pStats').textContent=`Knows ${known} of 144 facts, tried ${tried}. Stars: ${S.stars}. Best challenge: ${S.best}.`+(weak.length?' Needs practice: '+weak.join(', ')+'.':'')+(slow.length?' Slow (over 5s): '+slow.join(', ')+'.':'');
  show('parent');
 }
 
