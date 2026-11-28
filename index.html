@@ -65,6 +65,10 @@ h2{font-size:26px;margin:0 0 10px}
 .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:15px;margin-top:10px}
 .legend i{display:inline-block;width:16px;height:16px;border-radius:4px;vertical-align:-3px;margin-right:4px}
 .note{font-size:15px;opacity:.85}
+#bRed:disabled{opacity:.45;box-shadow:none}
+.cell{cursor:pointer}.cell.pick{outline:3px solid var(--ink)}
+.detail{font-size:18px;font-weight:700;min-height:28px;margin:10px 0}
+.rounds{width:100%;border-collapse:collapse;font-size:15px;margin-top:6px}.rounds td,.rounds th{padding:6px 4px;border-bottom:1px solid var(--soft);text-align:left}.rounds td.n{text-align:right;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -79,6 +83,7 @@ h2{font-size:26px;margin:0 0 10px}
  <div class="modes">
   <button class="big" id="bPractice">Practice<span>Take your time, learn them</span></button>
   <button class="big" id="bMissing" style="background:#2bb673">Mystery number<span>3 × ? = 15</span></button>
+  <button class="big" id="bRed" style="background:#e5484d">Fix the red ones<span id="redNote">Double stars ⭐⭐</span></button>
   <button class="big alt" id="bChallenge">60-second challenge<span id="best">Beat your best!</span></button>
  </div>
  <div style="text-align:center;margin-top:10px"><button class="link" id="bParent">Grown-ups: see progress</button></div>
@@ -112,8 +117,11 @@ h2{font-size:26px;margin:0 0 10px}
   <h2>Progress</h2>
   <p class="note">Each square is one fact (row × column). Colour shows how well Ella knows it, based on her recent answers. Green means right and quick (under 5 seconds). Shaky facts come up more often in practice.</p>
   <div class="grid" id="grid"></div>
+  <div class="detail" id="detail">Tap a square to see details.</div>
   <div class="legend"><span><i style="background:#e9e3f5"></i>Not tried</span><span><i style="background:#ff9a9a"></i>Shaky</span><span><i style="background:#ffd166"></i>Getting there</span><span><i style="background:#7ddc9f"></i>Knows it</span></div>
   <p id="pStats" class="note"></p>
+  <h2 style="margin-top:18px">Last 10 rounds</h2>
+  <div class="scroll"><table class="rounds" id="rounds"></table></div>
   <div style="display:flex;gap:10px;flex-wrap:wrap">
    <button class="big" id="bBack" style="flex:1">Back</button>
    <button class="link" id="bReset">Reset all progress</button>
@@ -139,6 +147,9 @@ $('title').textContent=S.name+"'s Times Tables";
 const fk=(a,b)=>a+'x'+b;
 const fact=(a,b)=>S.facts[fk(a,b)]||{s:0,n:0};
 const mastered=f=>f.s>=4&&(f.t===undefined||f.t<=5);
+const status=f=>!f.n?'new':mastered(f)?'green':f.s>=2?'yellow':'red';
+const W={red:8,yellow:4,new:3,green:1};
+const redList=()=>{const l=[];for(let a=1;a<=12;a++)for(let b=1;b<=12;b++)if(status(fact(a,b))==='red')l.push([a,b]);return l;};
 const setStars=()=>{$('stars').textContent='⭐ '+S.stars};
 
 function drawTables(){
@@ -156,10 +167,8 @@ $('tables').addEventListener('click',e=>{
 let last='';
 function pick(){
  const pool=[];
- for(const a of S.sel)for(let b=1;b<=12;b++){
-  const f=fact(a,b);const w=f.n===0?4:Math.max(1,6-f.s);
-  pool.push([a,b,w]);
- }
+ const src=G&&G.pool?G.pool:S.sel.flatMap(a=>Array.from({length:12},(_,i)=>[a,i+1]));
+ for(const [a,b] of src)pool.push([a,b,G&&G.pool?1:W[status(fact(a,b))]]);
  let tot=pool.reduce((s,p)=>s+p[2],0),r=Math.random()*tot;
  for(const p of pool){r-=p[2];if(r<=0){
   let [a,b]=p;if(Math.random()<.5)[a,b]=[b,a];
@@ -174,10 +183,11 @@ $('pad').innerHTML=[1,2,3,4,5,6,7,8,9,'⌫',0,'✓'].map(k=>
  `<button class="k${k==='✓'?' go':k==='⌫'?' del':''}" data-k="${k}">${k}</button>`).join('');
 
 function start(mode){
- if(!S.sel.length){S.sel=[2];drawTables();}
- G={times:[],wrong:[],mode,score:0,asked:0,streak:0,input:'',q:null,lock:false,wrongOnce:false};
+ if(mode==='red'){const l=redList();if(!l.length)return;G=null;}
+ else if(!S.sel.length){S.sel=[2];drawTables();}
+ G={pool:mode==='red'?redList():null,times:[],wrong:[],mode,score:0,asked:0,streak:0,input:'',q:null,lock:false,wrongOnce:false};
  $('timer').hidden=mode!=='challenge';
- $('left').textContent=mode==='challenge'?'60s':mode==='missing'?'Mystery number':'Practice';
+ $('left').textContent=mode==='challenge'?'60s':mode==='missing'?'Mystery number':mode==='red'?'Red ones ⭐⭐':'Practice';
  show('game');next();
  if(mode==='challenge'){
   let t=60;$('tbar').style.width='100%';
@@ -201,7 +211,7 @@ function submit(){
  if(G.lock||G.input==='')return;
  const right=G.target;
  if(+G.input===right){
-  if(!G.wrongOnce){const dt=Math.min(60,(Date.now()-G.t0)/1000);G.times.push([$('sum').textContent.replace(/ = $/,''),dt]);record(true,dt);G.score++;G.streak++;S.stars++;setStars();}
+  if(!G.wrongOnce){const dt=Math.min(60,(Date.now()-G.t0)/1000);G.times.push([$('sum').textContent.replace(/ = $/,''),dt]);record(true,dt);G.score++;G.streak++;S.stars+=G.mode==='red'?2:1;setStars();}
   G.asked++;
   $('fb').textContent=cheers[Math.floor(Math.random()*cheers.length)]+(G.streak>=5&&G.streak%5===0?' 🔥 '+G.streak+' in a row!':'');
   $('fb').className='fb ok';anim('good');$('streak').textContent='🔥 '+G.streak;
@@ -241,7 +251,7 @@ function finish(){
  clearInterval(timerId);timerId=null;
  if(!G)return;
  const m=G.mode;let title,text;
- if(G.asked){const d=new Date();S.queue=(S.queue||[]).concat([[d.toLocaleString('en-AU'),{practice:'Practice',missing:'Mystery number',challenge:'60s challenge'}[m],G.score,G.asked,S.sel.join(','),G.wrong.join('; '),S.stars,G.times.length?Math.round(G.times.reduce((a,x)=>a+x[1],0)/G.times.length*10)/10:'',G.times.slice().sort((a,b)=>b[1]-a[1]).filter(x=>x[1]>5).slice(0,3).map(x=>x[0]+' – '+x[1].toFixed(1)+'s').join('; ')]]);save();setTimeout(flush,0);}
+ if(G.asked){const d=new Date();S.queue=(S.queue||[]).concat([[d.toLocaleString('en-AU'),{practice:'Practice',missing:'Mystery number',challenge:'60s challenge',red:'Red ones (2⭐)'}[m],G.score,G.asked,S.sel.join(','),G.wrong.join('; '),S.stars,G.times.length?Math.round(G.times.reduce((a,x)=>a+x[1],0)/G.times.length*10)/10:'',G.times.slice().sort((a,b)=>b[1]-a[1]).filter(x=>x[1]>5).slice(0,3).map(x=>x[0]+' – '+x[1].toFixed(1)+'s').join('; ')]]);save();setTimeout(flush,0);}
  if(m==='challenge'){
   const nb=G.score>S.best;if(nb){S.best=G.score;S.stars+=5;save();setStars();}
   title=nb?'New best score! 🏆':'Time\'s up!';
@@ -252,7 +262,7 @@ function finish(){
  $('rTitle').textContent=title;$('rScore').textContent=G.score;$('rText').textContent=text;
  G=null;show('result');
 }
-function home(){drawTables();$('best').textContent=S.best?'Your best: '+S.best:'Beat your best!';show('home');}
+function home(){const rl=redList().length;$('bRed').disabled=!rl;$('redNote').textContent=rl?rl+' to fix · double stars ⭐⭐':'No red ones – great work!';drawTables();$('best').textContent=S.best?'Your best: '+S.best:'Beat your best!';show('home');}
 
 function drawParent(){
  const col=f=>f.n===0?'#e9e3f5':mastered(f)?'#7ddc9f':f.s>=2?'#ffd166':'#ff9a9a';
@@ -261,21 +271,32 @@ function drawParent(){
  for(let a=1;a<=12;a++){
   h+=`<b>${a}</b>`;
   for(let b=1;b<=12;b++){const f=fact(a,b);if(f.n)tried++;if(mastered(f))known++;
-   h+=`<div class="cell" style="background:${col(f)}" title="${a}×${b}${f.t!==undefined?' · '+f.t+'s':''}">${a*b}</div>`;}
+   h+=`<div class="cell" data-a="${a}" data-b="${b}" style="background:${col(f)}" title="${a}×${b}${f.t!==undefined?' · '+f.t+'s':''}">${a*b}</div>`;}
  }
  $('grid').innerHTML=h;
  const slow=Object.entries(S.facts).filter(([k,f])=>f.t>5).sort((a,b)=>b[1].t-a[1].t).slice(0,6).map(([k,f])=>k.replace('x',' × ')+' ('+f.t+'s)');
  const weak=Object.entries(S.facts).filter(([k,f])=>f.n&&f.s<2).map(([k])=>k.replace('x',' × ')).slice(0,10);
  $('pStats').textContent=`Knows ${known} of 144 facts, tried ${tried}. Stars: ${S.stars}. Best challenge: ${S.best}.`+(weak.length?' Needs practice: '+weak.join(', ')+'.':'')+(slow.length?' Slow (over 5s): '+slow.join(', ')+'.':'');
+ const R=S.recent||[];
+ $('rounds').innerHTML=R.length?'<tr><th>When</th><th>Mode</th><th>Score</th><th>Avg</th></tr>'+R.map(x=>'<tr><td>'+esc(x[0])+'</td><td>'+esc(x[1])+'</td><td class="n">'+esc(x[2]===''?'':x[2]+'/'+x[3])+'</td><td class="n">'+esc(x[7]?x[7]+'s':'')+'</td></tr>').join(''):'<tr><td>'+(SHEET_URL&&navigator.onLine?'No rounds yet.':'Offline – rounds show when online.')+'</td></tr>';
+ $('detail').textContent='Tap a square to see details.';
  show('parent');
 }
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const SL={new:'Not tried',red:'Shaky',yellow:'Getting there',green:'Knows it'};
+$('grid').addEventListener('click',e=>{
+ const c=e.target.closest('.cell');if(!c)return;const a=+c.dataset.a,b=+c.dataset.b,f=fact(a,b);
+ document.querySelectorAll('.cell.pick').forEach(x=>x.classList.remove('pick'));c.classList.add('pick');
+ $('detail').textContent=a+' × '+b+' = '+a*b+' · '+SL[status(f)]+(f.n?' · tried '+f.n+'×'+(f.t!==undefined?' · avg '+f.t+'s':''):'');
+});
 
 $('bPractice').onclick=()=>start('practice');
 $('bMissing').onclick=()=>start('missing');
+$('bRed').onclick=()=>start('red');
 $('bChallenge').onclick=()=>start('challenge');
 $('bStop').onclick=()=>{if(G&&G.mode==='challenge')finish();else{if(G&&G.asked)finish();else{clearInterval(timerId);G=null;home();}}};
 $('bHome').onclick=home;
-$('bParent').onclick=drawParent;
+$('bParent').onclick=()=>{$('bParent').textContent='Loading…';pull(true).then(()=>{$('bParent').textContent='Grown-ups: see progress';drawParent();});};
 $('bBack').onclick=home;
 let resetArm=false;
 $('bReset').onclick=()=>{
@@ -293,13 +314,14 @@ function flush(){
   .then(()=>{S.queue=S.queue.slice(rows.length);S.dirty=false;store();}).catch(()=>{}).finally(()=>{sending=false;});
 }
 // load progress from the sheet; newest copy wins
-function pull(){
- if(!SHEET_URL||!navigator.onLine){loaded=true;return;}
- fetch(SHEET_URL+'?key='+SHEET_KEY).then(r=>r.json()).then(d=>{
+function pull(force){
+ if(!SHEET_URL||!navigator.onLine){loaded=true;return Promise.resolve();}
+ return fetch(SHEET_URL+'?key='+SHEET_KEY).then(r=>r.json()).then(d=>{
+  if(d&&Array.isArray(d.recent)){S.recent=d.recent;store();}
   const st=d&&d.state;
   if(st&&st.updated&&st.updated>(S.updated||0)&&!G){
    Object.assign(S,{sel:st.sel||S.sel,facts:st.facts||{},stars:st.stars||0,best:st.best||0,name:st.name||S.name,updated:st.updated,dirty:false});
-   store();setStars();if($('home').classList.contains('on'))home();
+   store();setStars();if(!force&&$('home').classList.contains('on'))home();
   }
  }).catch(()=>{}).finally(()=>{loaded=true;flush();});
 }
