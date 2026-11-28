@@ -90,7 +90,7 @@ h2{font-size:26px;margin:0 0 10px}
  <div class="modes">
   <button class="big" id="bPractice">Practice<span>Take your time, learn them</span></button>
   <button class="big" id="bMissing" style="background:#2bb673">Mystery number<span>3 × ? = 15</span></button>
-  <button class="big" id="bRed" style="background:#e5484d">Fix the red ones<span id="redNote">Double stars ⭐⭐</span></button>
+  <button class="big" id="bRed" style="background:#e5484d">Fix the red ones<span id="redNote">3 stars each ⭐⭐⭐</span></button>
   <button class="big alt" id="bChallenge">60-second challenge<span id="best">Beat your best!</span></button>
  </div>
  <div style="text-align:center;margin-top:10px"><button class="link" id="bParent">Grown-ups: see progress</button></div>
@@ -158,6 +158,7 @@ const fact=(a,b)=>S.facts[fk(a,b)]||{s:0,n:0};
 const mastered=f=>f.s>=4&&(f.t===undefined||f.t<=5);
 const status=f=>!f.n?'new':mastered(f)?'green':f.s>=2?'yellow':'red';
 const W={red:8,yellow:4,new:3,green:1};
+const STARS={red:3,yellow:2,new:2,green:1};
 const redList=()=>{const l=[];for(let a=1;a<=12;a++)for(let b=1;b<=12;b++)if(status(fact(a,b))==='red')l.push([a,b]);return l;};
 const setStars=()=>{$('stars').textContent='⭐ '+S.stars};
 
@@ -196,7 +197,7 @@ function start(mode){
  else if(!S.sel.length){S.sel=[2];drawTables();}
  G={pool:mode==='red'?redList():null,times:[],wrong:[],mode,score:0,asked:0,streak:0,input:'',q:null,lock:false,wrongOnce:false};
  $('timer').hidden=mode!=='challenge';
- $('left').textContent=mode==='challenge'?'60s':mode==='missing'?'Mystery number':mode==='red'?'Red ones ⭐⭐':'Practice';
+ $('left').textContent=mode==='challenge'?'60s':mode==='missing'?'Mystery number':mode==='red'?'Red ones':'Practice';
  show('game');next();
  if(mode==='challenge'){
   let t=60;$('tbar').style.width='100%';
@@ -220,9 +221,9 @@ function submit(){
  if(G.lock||G.input==='')return;
  const right=G.target;
  if(+G.input===right){
-  if(!G.wrongOnce){const dt=Math.min(60,(Date.now()-G.t0)/1000);G.times.push([$('sum').textContent.replace(/ = $/,''),dt]);record(true,dt);G.score++;G.streak++;S.stars+=G.mode==='red'?2:1;setStars();}
+  if(!G.wrongOnce){G.earn=STARS[status(fact(G.q[2],G.q[3]))];const dt=Math.min(60,(Date.now()-G.t0)/1000);G.times.push([$('sum').textContent.replace(/ = $/,''),dt]);record(true,dt);G.score++;G.streak++;S.stars+=G.earn;setStars();}
   G.asked++;
-  $('fb').textContent=cheers[Math.floor(Math.random()*cheers.length)]+(G.streak>=5&&G.streak%5===0?' 🔥 '+G.streak+' in a row!':'');
+  $('fb').textContent=cheers[Math.floor(Math.random()*cheers.length)]+(G.wrongOnce?'':' +'+G.earn+'⭐')+(G.streak>=5&&G.streak%5===0?' 🔥 '+G.streak+' in a row!':'');
   $('fb').className='fb ok';anim('good');$('streak').textContent='🔥 '+G.streak;
   G.lock=true;setTimeout(next,G.mode==='challenge'?450:800);
  }else{
@@ -260,7 +261,7 @@ function finish(){
  clearInterval(timerId);timerId=null;
  if(!G)return;
  const m=G.mode;let title,text;
- if(G.asked){const d=new Date();S.queue=(S.queue||[]).concat([[d.toLocaleString('en-AU'),{practice:'Practice',missing:'Mystery number',challenge:'60s challenge',red:'Red ones (2⭐)'}[m],G.score,G.asked,S.sel.join(','),G.wrong.join('; '),S.stars,G.times.length?Math.round(G.times.reduce((a,x)=>a+x[1],0)/G.times.length*10)/10:'',G.times.slice().sort((a,b)=>b[1]-a[1]).filter(x=>x[1]>5).slice(0,3).map(x=>x[0]+' – '+x[1].toFixed(1)+'s').join('; ')]]);save();setTimeout(flush,0);}
+ if(G.asked){const d=new Date();S.queue=(S.queue||[]).concat([[d.toLocaleString('en-AU'),{practice:'Practice',missing:'Mystery number',challenge:'60s challenge',red:'Red ones'}[m],G.score,G.asked,S.sel.join(','),G.wrong.join('; '),S.stars,G.times.length?Math.round(G.times.reduce((a,x)=>a+x[1],0)/G.times.length*10)/10:'',G.times.slice().sort((a,b)=>b[1]-a[1]).filter(x=>x[1]>5).slice(0,3).map(x=>x[0]+' – '+x[1].toFixed(1)+'s').join('; ')]]);save();setTimeout(flush,0);}
  if(m==='challenge'){
   const nb=G.score>S.best;if(nb){S.best=G.score;S.stars+=5;save();setStars();}
   title=nb?'New best score! 🏆':'Time\'s up!';
@@ -271,7 +272,7 @@ function finish(){
  $('rTitle').textContent=title;$('rScore').textContent=G.score;$('rText').textContent=text;
  G=null;show('result');
 }
-function home(){const rl=redList().length;$('bRed').disabled=!rl;$('redNote').textContent=rl?rl+' to fix · double stars ⭐⭐':'No red ones – great work!';drawTables();$('best').textContent=S.best?'Your best: '+S.best:'Beat your best!';show('home');}
+function home(){const rl=redList().length;$('bRed').disabled=!rl;$('redNote').textContent=rl?rl+' to fix · 3 stars each':'No red ones – great work!';drawTables();$('best').textContent=S.best?'Your best: '+S.best:'Beat your best!';show('home');}
 
 function drawParent(){
  const col=f=>f.n===0?'#e9e3f5':mastered(f)?'#7ddc9f':f.s>=2?'#ffd166':'#ff9a9a';
