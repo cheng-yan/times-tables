@@ -405,12 +405,22 @@ function sayText(){
  if(m=t.match(/^(\d+)÷(\d+)$/))return zh?m[1]+'除以'+m[2]+'等于几？':m[1]+' divided by '+m[2];
  return t;
 }
-function say(){
- try{const ss=window.speechSynthesis;if(!ss)return;ss.cancel();
-  const u=new SpeechSynthesisUtterance(sayText());u.lang=S.lang==='zh'?'zh-CN':'en-AU';u.rate=.9;
-  const v=ss.getVoices().find(v=>v.lang&&v.lang.toLowerCase().startsWith(S.lang==='zh'?'zh':'en'));if(v)u.voice=v;
-  ss.speak(u);}catch(e){}
+function pickVoice(){
+ const vs=(window.speechSynthesis&&speechSynthesis.getVoices())||[],zh=S.lang==='zh';
+ const ok=v=>v.lang&&v.lang.replace('_','-').toLowerCase().startsWith(zh?'zh':'en');
+ const pref=zh?['zh-cn','zh-tw','zh-hk']:['en-au','en-gb','en-us'];
+ for(const p of pref){const v=vs.find(v=>v.lang.replace('_','-').toLowerCase()===p&&v.localService!==false&&!/novelty|bells|bubbles|whisper|zarvox|trinoids|bahh|boing|cellos|organ|jester|superstar|wobble|albert|bad news|good news/i.test(v.name));if(v)return v;}
+ return vs.find(ok)||null;
 }
+function say(){
+ try{const ss=window.speechSynthesis;if(!ss)return;
+  if(ss.speaking||ss.pending)ss.cancel();
+  const u=new SpeechSynthesisUtterance(sayText());u.lang=S.lang==='zh'?'zh-CN':'en-AU';u.rate=.9;u.volume=1;
+  const v=pickVoice();if(v)u.voice=v;
+  setTimeout(()=>{try{ss.resume&&ss.resume();ss.speak(u);}catch(e){}},ss.speaking?120:0);
+ }catch(e){}
+}
+if(window.speechSynthesis){speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>speechSynthesis.getVoices();}
 const drawVoice=()=>{$('bLang').textContent=S.lang==='zh'?'中文':'EN';$('bAuto').classList.toggle('on',!!S.auto);};
 $('bSay').onclick=say;
 $('bLang').onclick=()=>{S.lang=S.lang==='zh'?'en':'zh';save();drawVoice();say();};
@@ -431,7 +441,15 @@ function drawGoal(){
 // ---------- celebrations: confetti + little tunes ----------
 let AC=null;
 const ac=()=>{try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();}catch(e){}return AC;};
-document.addEventListener('pointerdown',ac,{once:true});
+try{if(navigator.audioSession)navigator.audioSession.type='playback';}catch(e){}
+let unlocked=false;
+function unlock(){
+ if(unlocked)return;const a=ac();if(!a)return;
+ try{const b=a.createBuffer(1,1,22050),src=a.createBufferSource();src.buffer=b;src.connect(a.destination);src.start(0);}catch(e){}
+ try{if(window.speechSynthesis&&!speechSynthesis.speaking){const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u);}}catch(e){}
+ if(a.state==='running')unlocked=true;
+}
+['touchend','click','keydown'].forEach(ev=>document.addEventListener(ev,unlock,true));
 function tune(notes,gap=.11){
  if(S.sound===false)return;const a=ac();if(!a)return;let t=a.currentTime+.02;
  for(const f of notes){const o=a.createOscillator(),g=a.createGain();o.type='triangle';o.frequency.value=f;
