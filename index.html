@@ -10,20 +10,19 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <title>Ella's Times Tables</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
 <style>
 /* VOICE: cheerful, encouraging, big and tappable for a 7-year-old
    IDEA: a toy calculator / sticker book
    PICTURE: the huge question card and chunky number pad
-   COLOUR and TYPE: sunny yellow, grape ink, coral accent; Baloo 2
+   COLOUR and TYPE: sunny yellow, grape ink, coral accent; system rounded font (SF Rounded on iPad)
    LAYOUT: one centred column; pad beside question on wide iPad landscape */
 :root{color-scheme:light dark;--bg:light-dark(#ffd84d,#2a1747);--card:light-dark(#fff,#3b2463);--ink:light-dark(#2a1747,#fff3c4);--soft:light-dark(#fff3c4,#4a2f78);--acc:#ff5a5f;--ok:#2bb673;--key:light-dark(#7b4bd6,#9b6cf0)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 [hidden]{display:none!important}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,button{touch-action:manipulation}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.4 "Baloo 2",system-ui,sans-serif;overflow-x:clip;user-select:none;-webkit-user-select:none;
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.4 ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold","Nunito",system-ui,sans-serif;-webkit-touch-callout:none;overflow-x:clip;user-select:none;-webkit-user-select:none;
  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 .wrap{max-width:900px;margin:0 auto;padding:20px 16px 40px}
 header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
@@ -119,6 +118,15 @@ h2{font-size:26px;margin:0 0 10px}
 .bars span{font-size:12px;font-weight:700;line-height:1.1;margin-bottom:2px;white-space:nowrap}
 .days{display:flex;gap:4px}.days span{flex:1;text-align:center;font-size:11px;opacity:.75;white-space:nowrap;overflow:hidden}
 @media(max-width:520px){.bars span{font-size:10px}.days span:nth-child(even){visibility:hidden}}
+.dots{display:flex;gap:6px;justify-content:center;margin-top:10px;flex-wrap:wrap}
+.dots i{width:16px;height:16px;border-radius:50%;background:var(--soft);display:block}
+.dots i.ok{background:var(--ok)}.dots i.try{background:#ffb800}.dots i.now{box-shadow:0 0 0 3px var(--key)}
+.rbtns{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:14px}.rbtns .big{flex:1 1 200px}
+.rwrong{background:var(--soft);border-radius:18px;padding:10px 14px;margin:6px auto 0;max-width:520px;font-size:20px;font-weight:700}
+.rwrong b{display:inline-block;margin:2px 8px;white-space:nowrap}
+#bParent{border-radius:999px;padding:12px 20px}
+#bParent.holding{background:linear-gradient(90deg,var(--card) 50%,transparent 50%) right/200% 100% no-repeat;animation:hold 2s linear forwards}
+@keyframes hold{to{background-position:left}}
 .detail{font-size:18px;font-weight:700;min-height:28px;margin:10px 0}
 .rounds{width:100%;border-collapse:collapse;font-size:15px;margin-top:6px}.rounds td,.rounds th{padding:6px 4px;border-bottom:1px solid var(--soft);text-align:left}.rounds td.n{text-align:right;white-space:nowrap}
 </style>
@@ -144,7 +152,7 @@ h2{font-size:26px;margin:0 0 10px}
   <button class="big" id="bBadges" style="background:#e0a400">🏅 My badges<span id="badgeNote"></span></button>
   <button class="big alt" id="bChallenge">60-second challenge<span id="best">Beat your best!</span></button>
  </div>
- <div style="text-align:center;margin-top:10px"><button class="link" id="bParent">Grown-ups: see progress</button></div>
+ <div style="text-align:center;margin-top:10px"><button class="link" id="bParent">Grown-ups: press and hold</button></div>
 </section>
 
 <section class="view" id="game">
@@ -153,6 +161,7 @@ h2{font-size:26px;margin:0 0 10px}
    <div class="bar"><span id="left">Practice</span><span class="voice"><button class="chip" id="bSay" aria-label="Read the question">🔊</button><button class="chip" id="bLang">EN</button><button class="chip" id="bAuto">Auto</button><button class="chip" id="bSound" aria-label="Sound on or off">🔔</button></span><span id="streak">🔥 0</span></div>
    <div class="timer" id="timer" hidden><i id="tbar"></i></div>
    <div class="race" id="race" hidden><div class="track"><span class="gh" id="ghM">👻</span><span class="me" id="meM">🏃‍♀️</span></div><p id="raceTxt"></p></div>
+   <div class="dots" id="dots" hidden></div>
    <div class="sum" id="sum">3 × 4</div>
    <div class="ans" id="ans"></div>
    <div class="fb" id="fb"></div>
@@ -188,7 +197,12 @@ h2{font-size:26px;margin:0 0 10px}
   <h2 id="rTitle">Great job!</h2>
   <div class="score" id="rScore">0</div>
   <p id="rText"></p>
-  <button class="big" id="bHome">Back</button>
+  <div class="rwrong" id="rWrong" hidden></div>
+  <div class="rbtns">
+   <button class="big" id="bAgain">Play again</button>
+   <button class="big" id="bTricky" style="background:#2bb673" hidden>Practise the tricky ones</button>
+   <button class="big alt" id="bHome">Back</button>
+  </div>
  </div>
 </section>
 
@@ -360,14 +374,22 @@ function drawRace(){
  $('ghM').style.left=(gs/mx*100)+'%';$('meM').style.left=(me/mx*100)+'%';
  $('raceTxt').textContent=me>gs?'You\'re ahead of your ghost! ('+me+' v '+gs+')':me===gs?'Neck and neck with your ghost! ('+me+' v '+gs+')':'Catch your ghost! ('+me+' v '+gs+')';
 }
-function start(mode,noWarm){
+const ROUND=10;let LAST=null;
+function drawDots(){
+ const d=$('dots');if(!G||!G.len){d.hidden=true;return;}
+ d.hidden=false;let h='';for(let i=0;i<G.len;i++)h+='<i class="'+(G.hist[i]||(i===G.hist.length?'now':''))+'"></i>';d.innerHTML=h;
+}
+function start(mode,noWarm,pool){
  if(mode==='practice'&&!noWarm){const wt=warmTable();if(wt)return warmup(wt,()=>start(mode));}
- if(mode==='red'){const l=redList();if(!l.length)return;G=null;}
+ if(mode==='red'){const l=redList();if(!l.length)return home();G=null;}
  else if(!S.sel.length){S.sel=[2];drawTables();}
- G={pool:mode==='red'?redList():null,times:[],wrong:[],mode,score:0,asked:0,streak:0,input:'',q:null,lock:false,wrongOnce:false};
+ G={pool:mode==='red'?redList():pool||null,tricky:!!pool,times:[],wrong:[],wrongF:[],hist:[],mode,score:0,asked:0,streak:0,input:'',q:null,lock:false,wrongOnce:false};
+ G.len=mode==='challenge'?0:G.pool?Math.min(ROUND,Math.max(4,G.pool.length*2)):ROUND;
+ LAST={mode,pool};
  $('timer').hidden=mode!=='challenge';
- $('left').textContent=mode==='challenge'?'60s':mode==='missing'?'Mystery number':mode==='red'?'Red ones':'Practice';
- show('game');next();
+ $('left').textContent=mode==='challenge'?'60s':G.tricky?'Tricky ones':mode==='missing'?'Mystery number':mode==='red'?'Red ones':'Practice';
+ $('streak').textContent='🔥 0';
+ show('game');next();drawDots();
  $('race').hidden=!(mode==='challenge'&&S.ghost&&S.ghost.length);
  if(mode==='challenge'){
   let t=60;G.sec=0;G.run=[0];$('tbar').style.width='100%';drawRace();
@@ -375,7 +397,7 @@ function start(mode,noWarm){
  }
 }
 function next(){
- G.q=pick();G.div=false;G.t0=Date.now();G.input='';G.wrongOnce=false;G.lock=false;
+ G.q=pick();G.div=false;G.cel=false;G.t0=Date.now();G.input='';G.wrongOnce=false;G.lock=false;
  if(G.mode==='missing'){const h=Math.random()<.5?0:1;G.target=G.q[h];const p=G.q[0]*G.q[1];
   $('sum').textContent=(h===0?'? × '+G.q[1]:G.q[0]+' × ?')+' = '+p;}
  else if((G.mode==='practice'||G.mode==='challenge')&&tableGreen(G.q[2])&&Math.random()<.4){
@@ -386,7 +408,7 @@ function next(){
 function record(ok,dt){
  const k=fk(G.q[2],G.q[3]);const f=fact(G.q[2],G.q[3]);const was=status(f);
  f.n++;f.s=ok?Math.min(5,f.s+(dt>5?0.5:1)):Math.max(0,f.s-2);
- if(ok)f.t=f.t===undefined?dt:Math.round((f.t*0.6+dt*0.4)*10)/10;S.facts[k]=f;if(was==='red'&&status(f)!=='red')bump('fixed');if(was!=='green'&&was!=='new'&&status(f)==='green')celebrate('green');save();
+ if(ok)f.t=f.t===undefined?dt:Math.round((f.t*0.6+dt*0.4)*10)/10;S.facts[k]=f;if(was==='red'&&status(f)!=='red')bump('fixed');if(was!=='green'&&was!=='new'&&status(f)==='green'){G.cel=true;celebrate('green');}save();
 }
 // dot picture: a rows of b dots, with running count per row
 function showHint(){
@@ -450,13 +472,13 @@ function unlock(){
  if(a.state==='running')unlocked=true;
 }
 ['touchend','click','keydown'].forEach(ev=>document.addEventListener(ev,unlock,true));
-function tune(notes,gap=.11){
+function tune(notes,gap=.11,vol=.25){
  if(S.sound===false)return;const a=ac();if(!a)return;let t=a.currentTime+.02;
  for(const f of notes){const o=a.createOscillator(),g=a.createGain();o.type='triangle';o.frequency.value=f;
-  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.25,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+gap*2.2);
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+gap*2.2);
   o.connect(g).connect(a.destination);o.start(t);o.stop(t+gap*2.4);t+=gap;}
 }
-const TUNES={badge:[523,659,784,1047,784,1047],goal:[392,523,659,784,1047],best:[523,523,784,784,1047],green:[659,988]};
+const TUNES={badge:[523,659,784,1047,784,1047],goal:[392,523,659,784,1047],best:[523,523,784,784,1047],green:[659,988],ok:[880,1319],no:[247,196]};
 let parts=[],fxOn=false;
 function confetti(n){
  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
@@ -484,13 +506,18 @@ function submit(){
   G.asked++;tick();if(G.div&&!G.wrongOnce)bump('divs');checkBadges();
   $('fb').textContent=cheers[Math.floor(Math.random()*cheers.length)]+(G.wrongOnce?'':' +'+G.earn+'⭐')+(G.streak>=5&&G.streak%5===0?' 🔥 '+G.streak+' in a row!':'')+(G.goalHit?' 🎯 Daily goal done!':'');G.goalHit=false;
   $('fb').className='fb ok';anim('good');$('streak').textContent='🔥 '+G.streak;
-  G.lock=true;setTimeout(next,G.mode==='challenge'?450:800);
+  if(!G.cel)tune(TUNES.ok,.07,.18);
+  G.hist.push(G.wrongOnce?'try':'ok');drawDots();
+  const done=G.len&&G.asked>=G.len;
+  G.lock=true;setTimeout(()=>{if(G)(done?finish:next)();},G.mode==='challenge'?450:done?1000:800);
  }else{
-  if(!G.wrongOnce){record(false);G.wrong.push($('sum').textContent.replace(/ = $/,'')+' (said '+G.input+')');}
+  if(!G.wrongOnce){record(false);G.wrong.push($('sum').textContent.replace(/ = $/,'')+' (said '+G.input+')');
+   const a=Math.min(G.q[2],G.q[3]),b=Math.max(G.q[2],G.q[3]);if(!G.wrongF.some(x=>x[0]===a&&x[1]===b))G.wrongF.push([a,b]);}
+  tune(TUNES.no,.13,.12);
   G.wrongOnce=true;G.streak=0;$('streak').textContent='🔥 0';anim('bad');
   if(G.mode==='challenge'){
    $('fb').textContent=$('sum').textContent+' = '+right;$('fb').className='fb no';G.asked++;tick();
-   G.lock=true;setTimeout(next,1200);
+   G.lock=true;setTimeout(()=>{if(G)next();},1200);
   }else{
    $('fb').textContent='Nearly! Try again';$('fb').className='fb no';
    G.input='';$('ans').textContent='';
@@ -514,21 +541,26 @@ document.addEventListener('keydown',e=>{
  $('ans').textContent=G.input;
 });
 
+let TRICKY=null;
 function finish(){
  clearInterval(timerId);timerId=null;
  if(!G)return;
  const m=G.mode;let title,text;
  if(G.asked){bump('rounds');if(G.score>=10&&G.score===G.asked)bump('perfect');}
- if(G.asked){const d=new Date();S.queue=(S.queue||[]).concat([[d.toLocaleString('en-AU'),{practice:'Practice',missing:'Mystery number',challenge:'60s challenge',red:'Red ones'}[m],G.score,G.asked,S.sel.join(','),G.wrong.join('; '),S.stars,G.times.length?Math.round(G.times.reduce((a,x)=>a+x[1],0)/G.times.length*10)/10:'',G.times.slice().sort((a,b)=>b[1]-a[1]).filter(x=>x[1]>5).slice(0,3).map(x=>x[0]+' – '+x[1].toFixed(1)+'s').join('; ')]]);save();setTimeout(flush,0);}
+ if(G.asked){const d=new Date();S.queue=(S.queue||[]).concat([[d.toLocaleString('en-AU'),(G.tricky?'Tricky ones':{practice:'Practice',missing:'Mystery number',challenge:'60s challenge',red:'Red ones'}[m]),G.score,G.asked,S.sel.join(','),G.wrong.join('; '),S.stars,G.times.length?Math.round(G.times.reduce((a,x)=>a+x[1],0)/G.times.length*10)/10:'',G.times.slice().sort((a,b)=>b[1]-a[1]).filter(x=>x[1]>5).slice(0,3).map(x=>x[0]+' – '+x[1].toFixed(1)+'s').join('; ')]]);save();setTimeout(flush,0);}
  if(m==='challenge'){
   const nb=G.score>S.best;if(nb){G.run[60]=G.score;for(let i=1;i<=60;i++)if(G.run[i]===undefined)G.run[i]=G.run[i-1];S.ghost=G.run.slice(0,61);S.best=G.score;S.stars+=5;save();setStars();celebrate('best');}
   title=nb?'New best score! 🏆':'Time\'s up!';
   text=nb?'You got '+G.score+' right in 60 seconds. +5 bonus stars!':'You got '+G.score+' right. Your best is '+S.best+'.';
  }else{
-  title='Well done!';text='You got '+G.score+' right first try out of '+G.asked+'.';
+  title=G.score===G.asked?'Perfect round! 💯':'Well done!';text='You got '+G.score+' right first try out of '+G.asked+'.';
  }
  checkBadges();
  $('rTitle').textContent=title;$('rScore').textContent=G.score;$('rText').textContent=text;
+ const wf=G.wrongF;TRICKY=wf.length?wf:null;
+ $('rWrong').hidden=!wf.length;$('rWrong').innerHTML=wf.length?'Tricky ones:<br>'+wf.map(([a,b])=>'<b>'+a+' × '+b+' = '+a*b+'</b>').join(''):'';
+ $('bTricky').hidden=!wf.length;
+ $('bAgain').hidden=LAST&&LAST.mode==='red'&&!LAST.pool&&!redList().length;
  G=null;show('result');
 }
 function home(){checkBadges();drawGoal();$('badgeNote').textContent=Object.keys(S.badges||{}).length+' of '+BADGES.length+' collected';const rl=redList().length;$('bRed').disabled=!rl;$('redNote').textContent=rl?rl+' to fix · 3 stars each':'No red ones – great work!';drawTables();$('best').textContent=S.best?'Your best: '+S.best:'Beat your best!';show('home');}
@@ -569,7 +601,15 @@ $('bRed').onclick=()=>start('red');
 $('bChallenge').onclick=()=>start('challenge');
 $('bStop').onclick=()=>{if(G&&G.mode==='challenge')finish();else{if(G&&G.asked)finish();else{clearInterval(timerId);G=null;home();}}};
 $('bHome').onclick=home;
-$('bParent').onclick=()=>{$('bParent').textContent='Loading…';pull(true).then(()=>{$('bParent').textContent='Grown-ups: see progress';drawParent();});};
+$('bAgain').onclick=()=>{if(LAST)start(LAST.mode,true,LAST.pool);};
+$('bTricky').onclick=()=>{if(TRICKY)start(LAST&&LAST.mode==='missing'?'missing':'practice',true,TRICKY);};
+// grown-ups only: press and hold for 2 seconds
+{const pb=$('bParent'),PT='Grown-ups: press and hold';let hold=null;
+ const cancel=()=>{if(hold){clearTimeout(hold);hold=null;pb.classList.remove('holding');pb.textContent=PT;}};
+ pb.addEventListener('pointerdown',e=>{e.preventDefault();cancel();pb.classList.add('holding');pb.textContent='Keep holding…';
+  hold=setTimeout(()=>{hold=null;pb.classList.remove('holding');pb.textContent='Loading…';pull(true).then(()=>{pb.textContent=PT;drawParent();});},2000);});
+ ['pointerup','pointerleave','pointercancel'].forEach(ev=>pb.addEventListener(ev,cancel));
+ pb.addEventListener('contextmenu',e=>e.preventDefault());}
 $('bBack').onclick=home;
 let resetArm=false;
 $('bReset').onclick=()=>{
